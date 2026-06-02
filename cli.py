@@ -1,67 +1,93 @@
-#!/usr/bin/env python3
-import sys
-import argparse
+"""Base conversion CLI tool."""
 
-def convert_base(number, from_base, to_base):
-    """Convert a number from one base to another."""
-    if from_base < 2 or from_base > 36 or to_base < 2 or to_base > 36:
-        raise ValueError("Base must be between 2 and 36")
+import sys
+from typing import Optional
+
+
+def convert_base(number: str, from_base: int, to_base: int) -> str:
+    """Convert a number from one base to another.
     
-    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    number = str(number).lower().strip()
+    Args:
+        number: The number to convert as a string
+        from_base: The base of the input number (2-36)
+        to_base: The base to convert to (2-36)
+        
+    Returns:
+        The converted number as a string
+        
+    Raises:
+        ValueError: If bases are invalid or number cannot be converted
+    """
+    if from_base < 2 or from_base > 36:
+        raise ValueError(f"from_base must be between 2 and 36, got {from_base}")
+    if to_base < 2 or to_base > 36:
+        raise ValueError(f"to_base must be between 2 and 36, got {to_base}")
     
     # Convert to decimal first
-    decimal_value = 0
-    for digit in number:
-        if digit not in digits[:from_base]:
-            raise ValueError(f"Invalid digit '{digit}' for base {from_base}")
-        decimal_value = decimal_value * from_base + digits.index(digit)
+    try:
+        decimal_value = int(number, from_base)
+    except ValueError as e:
+        raise ValueError(f"Cannot convert '{number}' from base {from_base}: {e}")
     
     # Convert from decimal to target base
     if decimal_value == 0:
         return "0"
     
+    digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
     result = ""
+    negative = decimal_value < 0
+    decimal_value = abs(decimal_value)
+    
     while decimal_value > 0:
         result = digits[decimal_value % to_base] + result
         decimal_value //= to_base
     
-    return result
+    return ("-" + result) if negative else result
 
-def main():
-    parser = argparse.ArgumentParser(
-        description="Convert numbers between different bases",
-        epilog="Examples: %(prog)s 255 -f 10 -t 16  # decimal to hex\n"
-               "          %(prog)s ff -f 16 -t 2   # hex to binary"
-    )
-    parser.add_argument("number", help="Number to convert")
-    parser.add_argument("-f", "--from-base", type=int, default=10,
-                        help="Source base (2-36, default: 10)")
-    parser.add_argument("-t", "--to-base", type=int, default=16,
-                        help="Target base (2-36, default: 16)")
-    parser.add_argument("-b", "--binary", action="store_true",
-                        help="Convert to binary (shortcut for -t 2)")
-    parser.add_argument("-o", "--octal", action="store_true",
-                        help="Convert to octal (shortcut for -t 8)")
-    parser.add_argument("-x", "--hex", action="store_true",
-                        help="Convert to hexadecimal (shortcut for -t 16)")
+
+def parse_args(args: list[str]) -> Optional[tuple[str, int, int]]:
+    """Parse command line arguments.
     
-    args = parser.parse_args()
-    
-    # Handle shortcuts
-    if args.binary:
-        args.to_base = 2
-    elif args.octal:
-        args.to_base = 8
-    elif args.hex:
-        args.to_base = 16
+    Args:
+        args: Command line arguments (excluding script name)
+        
+    Returns:
+        Tuple of (number, from_base, to_base) or None if invalid
+    """
+    if len(args) != 3:
+        return None
     
     try:
-        result = convert_base(args.number, args.from_base, args.to_base)
-        print(result)
-    except ValueError as e:
-        print(f"Error: {e}", file=sys.stderr)
+        number = args[0]
+        from_base = int(args[1])
+        to_base = int(args[2])
+        return (number, from_base, to_base)
+    except ValueError:
+        return None
+
+
+def main() -> None:
+    """Main entry point for the CLI."""
+    if len(sys.argv) != 4:
+        print("Usage: python cli.py <number> <from_base> <to_base>")
+        print("Example: python cli.py 1010 2 10")
         sys.exit(1)
+    
+    parsed = parse_args(sys.argv[1:])
+    if parsed is None:
+        print("Error: Invalid arguments")
+        print("Bases must be integers between 2 and 36")
+        sys.exit(1)
+    
+    number, from_base, to_base = parsed
+    
+    try:
+        result = convert_base(number, from_base, to_base)
+        print(f"{number} (base {from_base}) = {result} (base {to_base})")
+    except ValueError as e:
+        print(f"Error: {e}")
+        sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
