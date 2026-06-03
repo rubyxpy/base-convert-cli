@@ -1,4 +1,5 @@
-"""Base conversion CLI tool."""
+#!/usr/bin/env python3
+"""Command-line interface for base conversion utility."""
 
 import sys
 from typing import Optional
@@ -24,49 +25,71 @@ def convert_base(number: str, from_base: int, to_base: int) -> str:
         raise ValueError(f"to_base must be between 2 and 36, got {to_base}")
     
     # Convert to decimal first
-    decimal_value = int(number, from_base)
+    try:
+        decimal_value = int(number, from_base)
+    except ValueError:
+        raise ValueError(f"Invalid number '{number}' for base {from_base}")
     
-    # Convert to target base
-    if to_base == 10:
-        return str(decimal_value)
-    
+    # Convert from decimal to target base
     if decimal_value == 0:
         return "0"
     
-    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
-    result = []
+    digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    result = ""
     
     while decimal_value > 0:
-        result.append(digits[decimal_value % to_base])
+        result = digits[decimal_value % to_base] + result
         decimal_value //= to_base
     
-    return ''.join(reversed(result))
+    return result
+
+
+def parse_args(args: list[str]) -> tuple[str, int, int]:
+    """Parse command-line arguments.
+    
+    Args:
+        args: List of command-line arguments
+        
+    Returns:
+        Tuple of (number, from_base, to_base)
+        
+    Raises:
+        ValueError: If arguments are invalid
+    """
+    if len(args) != 3:
+        raise ValueError("Usage: cli.py <number> <from_base> <to_base>")
+    
+    number = args[0]
+    try:
+        from_base = int(args[1])
+        to_base = int(args[2])
+    except ValueError:
+        raise ValueError("Bases must be integers")
+    
+    return number, from_base, to_base
 
 
 def main() -> Optional[int]:
-    """Main entry point for the CLI.
+    """Main entry point for the CLI application.
     
     Returns:
-        Exit code (0 for success, 1 for error)
+        Exit code (0 for success, 1 for error) or None
     """
-    if len(sys.argv) != 4:
-        print("Usage: python cli.py <number> <from_base> <to_base>")
-        return 1
-    
-    number = sys.argv[1]
     try:
-        from_base = int(sys.argv[2])
-        to_base = int(sys.argv[3])
-    except ValueError:
-        print("Error: Bases must be integers")
-        return 1
-    
-    try:
+        if len(sys.argv) < 2:
+            print("Usage: cli.py <number> <from_base> <to_base>")
+            print("Example: cli.py 1010 2 10")
+            return 1
+        
+        number, from_base, to_base = parse_args(sys.argv[1:])
         result = convert_base(number, from_base, to_base)
         print(result)
         return 0
     except ValueError as e:
-        print(f"Error: {e}")
+        print(f"Error: {e}", file=sys.stderr)
+        return 1
+    except Exception as e:
+        print(f"Unexpected error: {e}", file=sys.stderr)
         return 1
 
 
