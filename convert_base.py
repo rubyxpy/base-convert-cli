@@ -1,12 +1,12 @@
 """Base conversion module with type hints."""
-from typing import Union
+from typing import Union, Optional
 
 
 def convert_base(
     number: str,
     from_base: int,
     to_base: int,
-    precision: int = 10
+    precision: Optional[int] = None
 ) -> str:
     """Convert a number from one base to another.
     
@@ -14,121 +14,111 @@ def convert_base(
         number: The number to convert as a string
         from_base: The base to convert from (2-36)
         to_base: The base to convert to (2-36)
-        precision: Number of digits after decimal point for fractional parts
+        precision: Optional precision for fractional parts
         
     Returns:
         The converted number as a string
         
     Raises:
-        ValueError: If bases are out of valid range or number is invalid
+        ValueError: If bases are invalid or number format is incorrect
     """
-    if not (2 <= from_base <= 36 and 2 <= to_base <= 36):
-        raise ValueError("Bases must be between 2 and 36")
+    if from_base < 2 or from_base > 36:
+        raise ValueError(f"from_base must be between 2 and 36, got {from_base}")
+    if to_base < 2 or to_base > 36:
+        raise ValueError(f"to_base must be between 2 and 36, got {to_base}")
+    
+    number = number.strip()
+    if not number:
+        raise ValueError("Number cannot be empty")
     
     # Handle negative numbers
-    if number.startswith('-'):
-        return '-' + convert_base(number[1:], from_base, to_base, precision)
+    is_negative = number.startswith('-')
+    if is_negative:
+        number = number[1:]
     
     # Split into integer and fractional parts
     if '.' in number:
-        integer_part, fractional_part = number.split('.')
+        integer_part, fractional_part = number.split('.', 1)
     else:
         integer_part = number
         fractional_part = ''
     
     # Convert integer part to base 10
-    decimal_value = 0
-    for digit in integer_part:
-        if digit.isdigit():
-            digit_value = int(digit)
-        else:
-            digit_value = ord(digit.upper()) - ord('A') + 10
-        
-        if digit_value >= from_base:
-            raise ValueError(f"Invalid digit '{digit}' for base {from_base}")
-        
-        decimal_value = decimal_value * from_base + digit_value
+    if integer_part:
+        decimal_value = int(integer_part, from_base)
+    else:
+        decimal_value = 0
     
     # Convert integer part to target base
     if decimal_value == 0:
-        result_integer = '0'
+        result = '0'
     else:
-        result_integer = ''
+        digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        result = ''
         temp = decimal_value
         while temp > 0:
-            remainder = temp % to_base
-            if remainder < 10:
-                result_integer = str(remainder) + result_integer
-            else:
-                result_integer = chr(ord('A') + remainder - 10) + result_integer
+            result = digits[temp % to_base] + result
             temp //= to_base
     
     # Handle fractional part if present
     if fractional_part:
+        result += '.'
         # Convert fractional part to base 10
-        fractional_decimal = 0.0
+        frac_decimal = 0.0
         for i, digit in enumerate(fractional_part):
-            if digit.isdigit():
-                digit_value = int(digit)
-            else:
-                digit_value = ord(digit.upper()) - ord('A') + 10
-            
-            if digit_value >= from_base:
-                raise ValueError(f"Invalid digit '{digit}' for base {from_base}")
-            
-            fractional_decimal += digit_value / (from_base ** (i + 1))
+            digit_value = int(digit, from_base)
+            frac_decimal += digit_value / (from_base ** (i + 1))
         
-        # Convert fractional part to target base
-        result_fractional = ''
-        for _ in range(precision):
-            fractional_decimal *= to_base
-            digit_value = int(fractional_decimal)
-            if digit_value < 10:
-                result_fractional += str(digit_value)
-            else:
-                result_fractional += chr(ord('A') + digit_value - 10)
-            fractional_decimal -= digit_value
-        
-        return result_integer + '.' + result_fractional
+        # Convert fractional decimal to target base
+        max_precision = precision if precision is not None else 10
+        digits = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+        for _ in range(max_precision):
+            frac_decimal *= to_base
+            digit_value = int(frac_decimal)
+            result += digits[digit_value]
+            frac_decimal -= digit_value
+            if frac_decimal == 0:
+                break
     
-    return result_integer
+    return ('-' + result) if is_negative else result
 
 
-def validate_number(number: str, base: int) -> bool:
-    """Validate if a number is valid for a given base.
+def get_digit_value(digit: str) -> int:
+    """Convert a digit character to its numeric value.
     
     Args:
-        number: The number to validate as a string
-        base: The base to validate against (2-36)
+        digit: A single digit character (0-9, A-Z)
         
     Returns:
-        True if valid, False otherwise
+        The numeric value of the digit
+        
+    Raises:
+        ValueError: If digit is invalid
     """
-    if not number:
-        return False
+    digit = digit.upper()
+    if '0' <= digit <= '9':
+        return ord(digit) - ord('0')
+    elif 'A' <= digit <= 'Z':
+        return ord(digit) - ord('A') + 10
+    else:
+        raise ValueError(f"Invalid digit: {digit}")
+
+
+def get_digit_char(value: int) -> str:
+    """Convert a numeric value to its digit character.
     
-    # Remove negative sign if present
-    if number.startswith('-'):
-        number = number[1:]
-    
-    # Split by decimal point
-    parts = number.split('.')
-    if len(parts) > 2:
-        return False
-    
-    # Check all digits
-    for part in parts:
-        if not part:
-            return False
-        for digit in part:
-            if digit.isdigit():
-                digit_value = int(digit)
-            elif digit.isalpha():
-                digit_value = ord(digit.upper()) - ord('A') + 10
-            else:
-                return False
-            
-            if digit_value >= base:
-                return False
-    
-    return True
+    Args:
+        value: A numeric value (0-35)
+        
+    Returns:
+        The digit character representing the value
+        
+    Raises:
+        ValueError: If value is out of range
+    """
+    if 0 <= value <= 9:
+        return chr(ord('0') + value)
+    elif 10 <= value <= 35:
+        return chr(ord('A') + value - 10)
+    else:
+        raise ValueError(f"Value out of range: {value}")
